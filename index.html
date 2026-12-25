@@ -508,7 +508,7 @@
         if (bi.used) continue;
         if (bi.ref && (bi.ref === si.ref || bi.ref.indexOf(si.ref) >= 0 || si.ref.indexOf(bi.ref) >= 0)){
           if ((si.amount < 0) !== (bi.amount < 0)) continue;
-          bi.used = true; si.matched = true; matchedCount++; matchedSum += bi.amount;
+          bi.used = true; si.matched = true; si.matchAmount = bi.amount; matchedCount++; matchedSum += bi.amount;
           if (Math.abs(si.amount - bi.amount) > 0.5){
             gaps.push({ref: si.rawRef || "—", amount: si.amount - bi.amount, side:"البنك", reason:"المبلغ ناقص عن الطلب"});
           }
@@ -535,7 +535,29 @@
     $("kStore").innerHTML = "<span dir='ltr'>" + fmt(storeTotal) + "</span>";
     $("kBank").innerHTML  = "<span dir='ltr'>" + fmt(bankTotal) + "</span>";
     $("kGap").innerHTML   = "<span dir='ltr'>" + fmt(gapTotal) + "</span>";
-    $("counts").textContent = matchedCount + " مطابق من " + storeItems.length + " طلب · " + gaps.length + " فرق";
+    var exactCount = 0, shortCount = 0, overCount = 0, missingCount = 0, refundCount = 0;
+    storeItems.forEach(function(si){
+      if (si.matched){
+        var d = si.amount - si.matchAmount;
+        if (Math.abs(d) <= 0.5) exactCount++;
+        else if (d > 0) shortCount++;
+        else overCount++;
+      } else if (si.amount < 0) refundCount++;
+      else missingCount++;
+    });
+    var bankOnlyCount = 0;
+    bankItems.forEach(function(bi){ if (!bi.used) bankOnlyCount++; });
+    results.exactCount = exactCount; results.shortCount = shortCount; results.overCount = overCount;
+    results.missingCount = missingCount; results.refundCount = refundCount; results.bankOnlyCount = bankOnlyCount;
+
+    var parts = [];
+    parts.push(storeItems.length + " طلب: " + exactCount + " مطابق بالمبلغ");
+    parts.push(shortCount + " مبلغ ناقص");
+    if (overCount) parts.push(overCount + " مبلغ زايد");
+    parts.push(missingCount + " ما وصل البنك");
+    parts.push(refundCount + " مرتجع في المتجر");
+    if (bankOnlyCount) parts.push(bankOnlyCount + " حركة بنك بلا طلب");
+    $("counts").textContent = parts.join(" · ") + " · " + gaps.length + " صف في الجدول";
 
     var warn = $("warnBox");
     if (matchedCount === 0 && storeItems.length > 0 && bankItems.length > 0){
